@@ -1,0 +1,66 @@
+.card {
+  background: #fff;
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.toolbar input,
+.toolbar select {
+  margin-left: 6px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid #d0d7de;
+}
+
+.status {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.status-pending_validation {
+  background: #fff3cd;
+}
+
+.status-validated {
+  background: #d1f0d8;
+}
+
+.feedback {
+  padding: 8px;
+  border-radius: 6px;
+}
+
+.feedback-ok {
+  background: #d1f0d8;
+}
+
+.feedback-replayed {
+  background: #efedff;
+}
+
+.feedback-error {
+  background: #fbebeb;
+  color: #b42318;
+}
+
+.empty {
+  color: #59636e;
+}

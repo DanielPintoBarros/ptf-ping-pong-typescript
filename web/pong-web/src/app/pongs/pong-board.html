@@ -1,0 +1,66 @@
+<section class="card">
+  <div class="toolbar">
+    <label>
+      Validate as
+      <input
+        name="validatedBy"
+        placeholder="your name"
+        maxlength="255"
+        [value]="validatedBy()"
+        (input)="validatedBy.set($any($event.target).value)"
+      />
+    </label>
+    <label>
+      Show
+      <select name="filter" [value]="filter()" (change)="setFilter($any($event.target).value)">
+        <option value="PENDING_VALIDATION">Pending</option>
+        <option value="VALIDATED">Validated</option>
+        <option value="ALL">All</option>
+      </select>
+    </label>
+  </div>
+
+  @if (feedback(); as fb) {
+    <p class="feedback feedback-{{ fb.kind }}" role="status">{{ fb.text }}</p>
+  }
+  @if (loadError(); as error) {
+    <p class="feedback feedback-error" role="alert">{{ error }}</p>
+  }
+
+  @if (pongs().length === 0) {
+    <p class="empty">No pongs here. Send a ping from the ping front end (http://localhost:5173).</p>
+  } @else {
+    <table>
+      <thead>
+        <tr>
+          <th>Message</th>
+          <th>Status</th>
+          <th>Validated by</th>
+          <th>Ping</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (pong of pongs(); track pong.id) {
+          <tr [attr.data-testid]="'pong-' + pong.id">
+            <td>{{ pong.message }}</td>
+            <td>
+              <span class="status status-{{ pong.status.toLowerCase() }}">{{ pong.status }}</span>
+            </td>
+            <td>{{ pong.validatedBy ?? '—' }}</td>
+            <td><code>{{ pong.pingId.slice(0, 8) }}</code></td>
+            <td>
+              <button
+                type="button"
+                [disabled]="busyId() === pong.id || validatedBy().trim() === ''"
+                (click)="validate(pong)"
+              >
+                {{ pong.status === 'VALIDATED' ? 'Validate again' : 'Validate' }}
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</section>

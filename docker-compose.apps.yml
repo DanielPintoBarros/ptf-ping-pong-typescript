@@ -1,0 +1,47 @@
+# Starts the 4 images (the same ones CD publishes) on top of the infra in docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.apps.yml up -d --build
+# Don't run it together with `npm run start:*`: ports 3000 and 3001 are the same.
+services:
+  ping:
+    build:
+      context: .
+      dockerfile: apps/ping/Dockerfile
+    image: ping-pong/ping:local
+    depends_on:
+      kafka: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+    environment:
+      PING_DATABASE_URL: postgres://postgres:postgres@postgres:5432/ping_db
+      KAFKA_BROKERS: kafka:19092
+    ports:
+      - "3000:3000"
+
+  pong:
+    build:
+      context: .
+      dockerfile: apps/pong/Dockerfile
+    image: ping-pong/pong:local
+    depends_on:
+      kafka: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+    environment:
+      PONG_DATABASE_URL: postgres://postgres:postgres@postgres:5432/pong_db
+      KAFKA_BROKERS: kafka:19092
+    ports:
+      - "3001:3001"
+
+  ping-web:
+    build: web/ping-web
+    image: ping-pong/ping-web:local
+    depends_on: [ping]
+    ports:
+      - "8081:80"
+
+  pong-web:
+    build: web/pong-web
+    image: ping-pong/pong-web:local
+    depends_on: [pong]
+    ports:
+      - "8082:80"

@@ -1,0 +1,27 @@
+# Dependencies (including web/ping-web and web/pong-web)
+**/node_modules/
+
+# Build output and compiler cache
+**/dist/
+*.tsbuildinfo
+.angular/
+
+# Tests
+coverage/
+
+# Environment variables (defaults live in env.schema.ts; secrets never go into git)
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

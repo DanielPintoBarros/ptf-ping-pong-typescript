@@ -1,0 +1,35 @@
+{
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "resolvePackageJsonExports": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "declaration": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "target": "ES2023",
+    "sourceMap": true,
+    "outDir": "./dist",
+    "rootDir": ".",
+    "incremental": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "strictPropertyInitialization": false,
+    "types": ["vitest/globals", "node"],
+    "paths": {
+      "@app/contracts": ["./libs/contracts/src/index.ts"],
+      "@app/contracts/*": ["./libs/contracts/src/*"],
+      "@app/messaging": ["./libs/messaging/src/index.ts"],
+      "@app/messaging/*": ["./libs/messaging/src/*"]
+    }
+  },
+  "files": [],
+  "references": [
+    { "path": "./apps/ping/tsconfig.app.json" },
+    { "path": "./apps/pong/tsconfig.app.json" },
+    { "path": "./tsconfig.spec.json" }
+  ]
+}

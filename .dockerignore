@@ -1,0 +1,22 @@
+# Build context for the apps/ping and apps/pong Dockerfiles (the repository root).
+# The front ends have their own Dockerfile and .dockerignore in web/<front>/.
+# The build only uses package*.json, nest-cli.json, tsconfig.json, libs/ and apps/<service>/.
+**/node_modules
+dist
+coverage
+*.tsbuildinfo
+web
+test
+docker
+.git
+.github
+.vscode
+.idea
+.claude
+.agents
+*.log
+*.md
+.env*
+docker-compose*.yml
+**/Dockerfile
+.dockerignore

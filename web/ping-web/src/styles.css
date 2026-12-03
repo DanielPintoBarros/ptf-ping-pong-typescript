@@ -1,0 +1,85 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1f2328;
+  background: #f6f8fa;
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  margin: 4px 0 8px;
+  box-sizing: border-box;
+}
+
+.filters {
+  display: flex;
+  gap: 4px;
+}
+
+.filters button[aria-pressed='true'] {
+  background: #1f2328;
+  color: #fff;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 8px;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid #d0d7de;
+  vertical-align: top;
+}
+
+.status {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.status-requested {
+  background: #fff3cd;
+}
+
+.status-validated {
+  background: #d1f0d8;
+}
+
+.error {
+  color: #b42318;
+}
+
+.replayed {
+  color: #8250df;
+}
+
+.hint {
+  color: #59636e;
+}

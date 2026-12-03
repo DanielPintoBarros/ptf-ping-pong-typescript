@@ -1,0 +1,124 @@
+# CI/CD for the pong service. Runs only when something pong depends on changes.
+name: pong
+
+on:
+  pull_request:
+    paths:
+      - apps/pong/**
+      - libs/**
+      - test/support/**
+      - package.json
+      - package-lock.json
+      - nest-cli.json
+      - tsconfig.json
+      - vitest.config.ts
+      - vitest.config.e2e.ts
+      - .oxlintrc.json
+      - docker-compose.yml
+      - docker/**
+      - .dockerignore
+      - .github/workflows/pong.yml
+  push:
+    branches: [main]
+    paths:
+      - apps/pong/**
+      - libs/**
+      - test/support/**
+      - package.json
+      - package-lock.json
+      - nest-cli.json
+      - tsconfig.json
+      - vitest.config.ts
+      - vitest.config.e2e.ts
+      - .oxlintrc.json
+      - docker-compose.yml
+      - docker/**
+      - .dockerignore
+      - .github/workflows/pong.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}/pong
+  # Images are published only from main; on PRs the image is built but not pushed.
+  PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+
+jobs:
+  ci:
+    name: lint, typecheck, unit e e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint
+        run: npx oxlint --type-aware apps/pong libs test
+
+      - name: Typecheck
+        run: npx tsc -p apps/pong/tsconfig.app.json --noEmit
+
+      - name: Unit tests (pong + libs)
+        run: npx vitest run apps/pong libs
+
+      - name: Start Kafka and Postgres
+        run: |
+          docker compose up -d --wait kafka postgres
+          docker compose run --rm kafka-init
+
+      - name: E2E tests
+        run: npx vitest run --config vitest.config.e2e.ts apps/pong
+
+      - name: Infra logs
+        if: failure()
+        run: docker compose logs --no-color
+
+  image:
+    name: Docker image
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        if: env.PUBLISH == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=sha
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/pong/Dockerfile
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=pong
+          cache-to: type=gha,mode=max,scope=pong
