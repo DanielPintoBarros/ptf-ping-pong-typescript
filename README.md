@@ -45,9 +45,11 @@ Neither service calls the other over HTTP, and neither reads the other's databas
 | Kafka delivers *at least once* | **Inbox / idempotent consumer**: the `eventId` is recorded in `processed_events` in the same transaction as the effect; duplicates are ignored | `libs/messaging/src/inbox` |
 | Users double-click, networks resend the POST | **Idempotency-Key** on `POST /pings`; a repeat returns the same resource with `Idempotent-Replayed: true`. Validating an already validated pong is idempotent too | `apps/*/src/*/http` |
 | A malformed message blocks the partition | **Dead letter topic**: invalid payloads go to `<topic>.dlq` with the reason in the headers, and consumption moves on | `libs/messaging/src/dead-letter` |
-| Contracts change over time | **Versioned events** (`PingRequested` v1) with a shared envelope and a Zod schema validated on the way in | `libs/contracts` |
+| Contracts change over time | **Versioned events** (`PingRequested` v1) with a shared envelope and a Zod schema validated on the way in; consumers route by type **and** version, and a version they do not support goes to the DLQ | `libs/contracts`, `libs/messaging/src/consumer` |
 | Ordering of events for the same ping | Message key = `pingId`, so everything about one ping lands on the same partition | `libs/contracts/src/event-envelope.ts` |
 | Overlapping relay cycles / broker down | The relay never overlaps cycles, stops at the first error (keeping the order) and retries on the next tick | `outbox.relay.ts` |
+
+The reasoning behind each of these choices, the alternatives considered and the known limitations are recorded as Architecture Decision Records in [`docs/adr`](docs/adr/README.md) (in Portuguese).
 
 Other decisions:
 

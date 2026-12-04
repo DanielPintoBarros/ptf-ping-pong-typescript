@@ -2,6 +2,7 @@ import { type DynamicModule, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ClientsModule } from '@nestjs/microservices';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { EventDispatcher } from './consumer/event-dispatcher.js';
 import { DeadLetterPublisher } from './dead-letter/dead-letter.publisher.js';
 import { InboxService } from './inbox/inbox.service.js';
 import { ProcessedEvent } from './inbox/processed-event.entity.js';
@@ -16,7 +17,7 @@ export interface MessagingModuleOptions {
 }
 
 /**
- * Reusable messaging infrastructure: outbox, relay, inbox and DLQ.
+ * Reusable messaging infrastructure: outbox, relay, inbox, DLQ and event dispatching by (type, version).
  * Requires a global ConfigModule (KAFKA_BROKERS), TypeOrmModule.forRoot and ScheduleModule.forRoot in the app.
  */
 @Module({})
@@ -36,8 +37,8 @@ export class MessagingModule {
           },
         ]),
       ],
-      providers: [OutboxService, OutboxRelay, InboxService, DeadLetterPublisher],
-      exports: [OutboxService, InboxService, DeadLetterPublisher],
+      providers: [OutboxService, OutboxRelay, InboxService, DeadLetterPublisher, EventDispatcher],
+      exports: [OutboxService, InboxService, DeadLetterPublisher, EventDispatcher],
     };
   }
 }

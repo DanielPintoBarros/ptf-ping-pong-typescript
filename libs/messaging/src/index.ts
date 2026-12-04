@@ -8,3 +8,4 @@ export * from './outbox/outbox.relay.js';
 export * from './inbox/processed-event.entity.js';
 export * from './inbox/inbox.service.js';
 export * from './dead-letter/dead-letter.publisher.js';
+export * from './consumer/event-dispatcher.js';

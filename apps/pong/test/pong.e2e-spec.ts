@@ -86,6 +86,14 @@ describe('pong (e2e)', () => {
     expect(dead.headers['dlq-reason']).toBe('Message has no "type" field');
   });
 
+  it('a PingRequested with a version this service does not support goes to ping.events.dlq', async () => {
+    const marker = randomUUID();
+    await kafka.produce(Topics.PingEvents, { type: 'PingRequested', version: 99, marker }, marker);
+
+    const dead = await waitFor(() => kafka.received.find((m) => m.topic === 'ping.events.dlq' && m.key === marker));
+    expect(dead.headers['dlq-reason']).toBe('Unsupported version 99 of PingRequested (supported: 1)');
+  });
+
   it('validates HTTP input', async () => {
     await request(app.getHttpServer()).get('/pongs?status=ANYTHING').expect(400);
     await request(app.getHttpServer()).post(`/pongs/${randomUUID()}/validate`).send({}).expect(400);

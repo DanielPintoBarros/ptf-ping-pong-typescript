@@ -1,3 +1,6 @@
+docs/
+doc-generico/
+
 # Dependencies (including web/ping-web and web/pong-web)
 **/node_modules/
 

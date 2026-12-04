@@ -94,11 +94,19 @@ describe('ping (e2e)', () => {
 
   it('a PongValidated that breaks the contract goes to pong.events.dlq', async () => {
     const marker = randomUUID();
-    await kafka.produce(Topics.PongEvents, { type: 'PongValidated', marker }, marker);
+    await kafka.produce(Topics.PongEvents, { type: 'PongValidated', version: 1, marker }, marker);
 
     const dead = await waitFor(() => kafka.received.find((m) => m.topic === 'pong.events.dlq' && m.key === marker));
     expect(dead.headers['dlq-original-topic']).toBe(Topics.PongEvents);
     expect(dead.headers['dlq-reason']).toContain('eventId');
+  });
+
+  it('a PongValidated with a version this service does not support goes to pong.events.dlq', async () => {
+    const marker = randomUUID();
+    await kafka.produce(Topics.PongEvents, { type: 'PongValidated', version: 99, marker }, marker);
+
+    const dead = await waitFor(() => kafka.received.find((m) => m.topic === 'pong.events.dlq' && m.key === marker));
+    expect(dead.headers['dlq-reason']).toBe('Unsupported version 99 of PongValidated (supported: 1)');
   });
 
   it('validates HTTP input', async () => {

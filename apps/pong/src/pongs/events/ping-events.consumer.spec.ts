@@ -1,4 +1,5 @@
 import { pingRequestedV1 } from '@app/contracts';
+import { EventDispatcher } from '@app/messaging';
 import { randomUUID } from 'node:crypto';
 import { PingEventsConsumer } from './ping-events.consumer.js';
 
@@ -10,7 +11,7 @@ describe('PingEventsConsumer', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    consumer = new PingEventsConsumer(pongs as never, deadLetter as never);
+    consumer = new PingEventsConsumer(pongs as never, new EventDispatcher(deadLetter as never));
   });
 
   it('passes a valid PingRequested to the service', async () => {
@@ -35,9 +36,18 @@ describe('PingEventsConsumer', () => {
   });
 
   it('sends a PingRequested that breaks the contract to the DLQ', async () => {
-    await consumer.handle({ type: 'PingRequested', eventId: 'x' }, context);
+    await consumer.handle({ type: 'PingRequested', version: 1, eventId: 'x' }, context);
 
     expect(deadLetter.publish).toHaveBeenCalledOnce();
+    expect(pongs.handlePingRequested).not.toHaveBeenCalled();
+  });
+
+  it('sends a PingRequested with a version it does not support to the DLQ', async () => {
+    const event = pingRequestedV1({ pingId: randomUUID(), message: 'hi' });
+
+    await consumer.handle({ ...event, version: 2 }, context);
+
+    expect(deadLetter.publish).toHaveBeenCalledWith(context, 'Unsupported version 2 of PingRequested (supported: 1)');
     expect(pongs.handlePingRequested).not.toHaveBeenCalled();
   });
 });
