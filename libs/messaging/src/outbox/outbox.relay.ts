@@ -8,7 +8,8 @@ import { KAFKA_PRODUCER } from '../kafka-options.js';
 import { OutboxMessage } from './outbox-message.entity.js';
 
 /**
- * Reads the outbox table every 500 ms and publishes to Kafka, in order.
+ * Publishes the outbox table to Kafka, in order. Runs right after a commit
+ * (publishPendingNow) and every second as a safety net for anything left behind.
  * Guarantee: at-least-once. If the app crashes between the send and the UPDATE,
  * the event goes out again on the next cycle; consumers deduplicate through the inbox.
  */
@@ -16,18 +17,34 @@ import { OutboxMessage } from './outbox-message.entity.js';
 export class OutboxRelay {
   private readonly logger = new Logger(OutboxRelay.name);
   private running = false;
+  /** A publish request that arrived while a cycle was running: runs again when it ends. */
+  private publishRequested = false;
 
   constructor(
     @InjectRepository(OutboxMessage) private readonly outboxRepo: Repository<OutboxMessage>,
     @Inject(KAFKA_PRODUCER) private readonly kafka: ClientKafkaProxy,
   ) {}
 
-  @Interval('outbox-relay', 500)
+  /**
+   * Starts a publish cycle without waiting for it to finish (the event is not in Kafka when this returns).
+   * Call it AFTER the transaction that wrote to the outbox commits: before that, the row isn't visible yet.
+   */
+  publishPendingNow(): void {
+    void this.tick();
+  }
+
+  @Interval('outbox-relay', 1000)
   async tick(): Promise<void> {
-    if (this.running) return;
+    if (this.running) {
+      this.publishRequested = true;
+      return;
+    }
     this.running = true;
     try {
-      await this.publishPending();
+      do {
+        this.publishRequested = false;
+        await this.publishPending();
+      } while (this.publishRequested);
     } catch (error) {
       this.logger.error(`Outbox cycle failed: ${(error as Error).message}`);
     } finally {
@@ -37,7 +54,7 @@ export class OutboxRelay {
 
   /**
    * Drains the backlog in batches of `batchSize`, in order. Stops when:
-   * - a send fails: the rest waits for the next tick (500 ms), so the database and broker aren't hammered;
+   * - a send fails: the rest waits for the next tick (1 s), so the database and broker aren't hammered;
    * - a batch comes back smaller than `batchSize`: nothing is pending anymore.
    */
   async publishPending(batchSize = 100): Promise<number> {

@@ -2,9 +2,12 @@ import type { EventEnvelope } from '@app/contracts';
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { OutboxMessage } from './outbox-message.entity.js';
+import { OutboxRelay } from './outbox.relay.js';
 
 @Injectable()
 export class OutboxService {
+  constructor(private readonly relay: OutboxRelay) {}
+
   /**
    * Writes the event using the caller's transaction EntityManager.
    * If the transaction rolls back, the event disappears too: no dual write.
@@ -17,5 +20,13 @@ export class OutboxService {
       eventType: event.type,
       payload: event,
     });
+  }
+
+  /**
+   * Publishes the pending events without waiting for the next relay tick. Does not wait for the send.
+   * Call it AFTER the transaction that used `add` commits.
+   */
+  publishPendingNow(): void {
+    this.relay.publishPendingNow();
   }
 }

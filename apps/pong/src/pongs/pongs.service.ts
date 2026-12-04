@@ -77,6 +77,7 @@ export class PongsService {
       );
       return true;
     });
+    if (changed) this.outbox.publishPendingNow();
 
     return { pong: await this.getById(id), changed };
   }

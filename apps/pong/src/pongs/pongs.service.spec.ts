@@ -22,7 +22,7 @@ describe('PongsService', () => {
   const manager = { findOneByOrFail: vi.fn() };
   const dataSource = { transaction: vi.fn((work: (m: typeof manager) => unknown) => work(manager)) };
   const repo = { findById: vi.fn(), list: vi.fn(), insertIfAbsent: vi.fn(), markValidated: vi.fn() };
-  const outbox = { add: vi.fn() };
+  const outbox = { add: vi.fn(), publishPendingNow: vi.fn() };
   const inbox = {
     runOnce: vi.fn((_event: unknown, handler: (m: typeof manager) => Promise<void>) => handler(manager).then(() => true)),
   };
@@ -78,6 +78,7 @@ describe('PongsService', () => {
           payload: expect.objectContaining({ pongId: validated.id, pingId: validated.pingId, validatedBy: 'daniel' }),
         }),
       );
+      expect(outbox.publishPendingNow).toHaveBeenCalledOnce();
     });
 
     it('already validated pong: returns the current state and does NOT emit an event', async () => {
@@ -89,6 +90,7 @@ describe('PongsService', () => {
 
       expect(result).toEqual({ pong: validated, changed: false });
       expect(outbox.add).not.toHaveBeenCalled();
+      expect(outbox.publishPendingNow).not.toHaveBeenCalled();
     });
 
     it('pong inexistente responde 404', async () => {

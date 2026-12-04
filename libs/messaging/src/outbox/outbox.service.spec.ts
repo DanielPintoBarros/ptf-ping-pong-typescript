@@ -8,7 +8,7 @@ describe('OutboxService', () => {
     const manager = { insert: vi.fn() };
     const event = pingRequestedV1({ pingId: randomUUID(), message: 'hi' });
 
-    await new OutboxService().add(manager as never, 'ping.events', event);
+    await new OutboxService({} as never).add(manager as never, 'ping.events', event);
 
     expect(manager.insert).toHaveBeenCalledWith(OutboxMessage, {
       eventId: event.eventId,
@@ -17,5 +17,13 @@ describe('OutboxService', () => {
       eventType: 'PingRequested',
       payload: event,
     });
+  });
+
+  it('publishPendingNow asks the relay to publish', () => {
+    const relay = { publishPendingNow: vi.fn() };
+
+    new OutboxService(relay as never).publishPendingNow();
+
+    expect(relay.publishPendingNow).toHaveBeenCalledOnce();
   });
 });

@@ -41,7 +41,7 @@ Neither service calls the other over HTTP, and neither reads the other's databas
 
 | Problem | Solution | Where |
 | --- | --- | --- |
-| Writing to the database and publishing to Kafka is not atomic | **Transactional outbox**: the event is stored in the same transaction as the business change; a relay publishes every 500 ms, in order, and only marks a row as published after the broker acks it | `libs/messaging/src/outbox` |
+| Writing to the database and publishing to Kafka is not atomic | **Transactional outbox**: the event is stored in the same transaction as the business change; right after the commit the service asks the relay to publish (with a 1 s polling as a safety net), in order, and only marks a row as published after the broker acks it | `libs/messaging/src/outbox` |
 | Kafka delivers *at least once* | **Inbox / idempotent consumer**: the `eventId` is recorded in `processed_events` in the same transaction as the effect; duplicates are ignored | `libs/messaging/src/inbox` |
 | Users double-click, networks resend the POST | **Idempotency-Key** on `POST /pings`; a repeat returns the same resource with `Idempotent-Replayed: true`. Validating an already validated pong is idempotent too | `apps/*/src/*/http` |
 | A malformed message blocks the partition | **Dead letter topic**: invalid payloads go to `<topic>.dlq` with the reason in the headers, and consumption moves on | `libs/messaging/src/dead-letter` |

@@ -23,7 +23,7 @@ describe('PingsService', () => {
   const manager = {};
   const dataSource = { transaction: vi.fn((work: (m: object) => unknown) => work(manager)) };
   const repo = { findById: vi.fn(), findByIdempotencyKey: vi.fn(), insert: vi.fn(), markValidated: vi.fn(), list: vi.fn() };
-  const outbox = { add: vi.fn() };
+  const outbox = { add: vi.fn(), publishPendingNow: vi.fn() };
   const inbox = { runOnce: vi.fn((_event: unknown, handler: (m: object) => Promise<void>) => handler(manager).then(() => true)) };
   let service: PingsService;
 
@@ -51,6 +51,7 @@ describe('PingsService', () => {
         Topics.PingEvents,
         expect.objectContaining({ type: 'PingRequested', aggregateId: result.ping.id }),
       );
+      expect(outbox.publishPendingNow).toHaveBeenCalledOnce();
     });
 
     it('with the same key returns the existing ping without writing anything', async () => {

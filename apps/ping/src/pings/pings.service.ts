@@ -35,6 +35,7 @@ export class PingsService {
         await this.pings.insert(manager, { id, idempotencyKey, message, status: PingStatus.Requested });
         await this.outbox.add(manager, Topics.PingEvents, pingRequestedV1({ pingId: id, message }));
       });
+      this.outbox.publishPendingNow();
       return { ping: await this.getById(id), created: true };
     } catch (error) {
       // Two concurrent requests with the same key: the second one loses on the UNIQUE constraint.

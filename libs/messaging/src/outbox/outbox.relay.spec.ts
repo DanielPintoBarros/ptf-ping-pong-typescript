@@ -74,15 +74,16 @@ describe('OutboxRelay', () => {
     expect(repo.find).toHaveBeenCalledTimes(2);
   });
 
-  it('tick does not overlap cycles', async () => {
+  it('a publish request during a cycle does not overlap it: runs another cycle when it ends', async () => {
     let release!: () => void;
-    repo.find.mockReturnValue(new Promise((resolve) => (release = () => resolve([]))));
+    repo.find.mockReturnValueOnce(new Promise((resolve) => (release = () => resolve([])))).mockResolvedValue([]);
 
     const first = relay.tick();
-    await relay.tick(); // the second cycle returns immediately
+    relay.publishPendingNow(); // arrives mid-cycle: must neither run in parallel nor be lost
+    expect(repo.find).toHaveBeenCalledTimes(1);
+
     release();
     await first;
-
-    expect(repo.find).toHaveBeenCalledTimes(1);
+    expect(repo.find).toHaveBeenCalledTimes(2);
   });
 });
