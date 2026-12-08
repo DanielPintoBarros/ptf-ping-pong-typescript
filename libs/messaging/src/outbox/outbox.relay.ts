@@ -1,15 +1,24 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ClientKafkaProxy } from '@nestjs/microservices';
 import { Interval } from '@nestjs/schedule';
-import { InjectRepository } from '@nestjs/typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { lastValueFrom } from 'rxjs';
-import { IsNull, Repository } from 'typeorm';
+import { DataSource, IsNull, Repository } from 'typeorm';
 import { KAFKA_PRODUCER } from '../kafka-options.js';
 import { OutboxMessage } from './outbox-message.entity.js';
 
 /**
+ * Id of the Postgres advisory lock that elects the single active relay (ADR-0006).
+ * Advisory locks are scoped to the database, so every service can use the same id
+ * as long as each one has its own database (ping_db, pong_db).
+ */
+export const OUTBOX_RELAY_LOCK_ID = 7001;
+
+/**
  * Publishes the outbox table to Kafka, in order. Runs right after a commit
  * (publishPendingNow) and every second as a safety net for anything left behind.
+ * Only one instance per database publishes at a time: each cycle runs while holding
+ * an advisory lock; replicas that don't get it skip the cycle.
  * Guarantee: at-least-once. If the app crashes between the send and the UPDATE,
  * the event goes out again on the next cycle; consumers deduplicate through the inbox.
  */
@@ -23,6 +32,7 @@ export class OutboxRelay {
   constructor(
     @InjectRepository(OutboxMessage) private readonly outboxRepo: Repository<OutboxMessage>,
     @Inject(KAFKA_PRODUCER) private readonly kafka: ClientKafkaProxy,
+    @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
   /**
@@ -43,12 +53,40 @@ export class OutboxRelay {
     try {
       do {
         this.publishRequested = false;
-        await this.publishPending();
+        const acquired = await this.withRelayLock(() => this.publishPending());
+        if (!acquired) return; // another instance is the active relay; it publishes these rows
       } while (this.publishRequested);
     } catch (error) {
       this.logger.error(`Outbox cycle failed: ${(error as Error).message}`);
     } finally {
       this.running = false;
+    }
+  }
+
+  /**
+   * Runs `work` only if this instance gets the relay lock; returns false otherwise.
+   * The lock is transaction-scoped (pg_try_advisory_xact_lock) on a dedicated connection:
+   * it is released by the rollback, or by Postgres if the connection dies, so it can never
+   * stay behind on a pooled connection. `pg_try_` doesn't wait: replicas without the lock
+   * don't hold connections while blocked.
+   */
+  private async withRelayLock(work: () => Promise<unknown>): Promise<boolean> {
+    const runner = this.dataSource.createQueryRunner();
+    try {
+      await runner.connect();
+      await runner.startTransaction();
+      try {
+        const [{ acquired }] = (await runner.query('SELECT pg_try_advisory_xact_lock($1) AS acquired', [
+          OUTBOX_RELAY_LOCK_ID,
+        ])) as { acquired: boolean }[];
+        if (acquired) await work();
+        return acquired;
+      } finally {
+        // Nothing is written on this connection: ending the transaction only releases the lock.
+        await runner.rollbackTransaction();
+      }
+    } finally {
+      await runner.release();
     }
   }
 
