@@ -31,3 +31,30 @@ export async function dropMessagingTables(queryRunner: QueryRunner): Promise<voi
   await queryRunner.query(`DROP TABLE processed_events`);
   await queryRunner.query(`DROP TABLE outbox`);
 }
+
+/**
+ * Columns for send failures: backoff, parking and discarding (ADR-0012).
+ * A separate function because services that already ran createMessagingTables need it as a new migration.
+ */
+export async function addOutboxFailureHandling(queryRunner: QueryRunner): Promise<void> {
+  await queryRunner.query(`
+    ALTER TABLE outbox
+      ADD COLUMN next_attempt_at timestamptz NOT NULL DEFAULT now(),
+      ADD COLUMN last_error      text,
+      ADD COLUMN parked_at       timestamptz,
+      ADD COLUMN discarded_at    timestamptz`);
+  // Serves the relay's "is an earlier row of this aggregate holding this one back?" check.
+  await queryRunner.query(`
+    CREATE INDEX outbox_key_pending_idx ON outbox (message_key, position)
+    WHERE published_at IS NULL AND discarded_at IS NULL`);
+}
+
+export async function dropOutboxFailureHandling(queryRunner: QueryRunner): Promise<void> {
+  await queryRunner.query(`DROP INDEX outbox_key_pending_idx`);
+  await queryRunner.query(`
+    ALTER TABLE outbox
+      DROP COLUMN discarded_at,
+      DROP COLUMN parked_at,
+      DROP COLUMN last_error,
+      DROP COLUMN next_attempt_at`);
+}

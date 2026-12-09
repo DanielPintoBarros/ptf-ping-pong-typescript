@@ -5,6 +5,7 @@ export * from './messaging-tables.js';
 export * from './outbox/outbox-message.entity.js';
 export * from './outbox/outbox.service.js';
 export * from './outbox/outbox.relay.js';
+export * from './outbox/publish-failure.js';
 export * from './inbox/processed-event.entity.js';
 export * from './inbox/inbox.service.js';
 export * from './dead-letter/dead-letter.publisher.js';
